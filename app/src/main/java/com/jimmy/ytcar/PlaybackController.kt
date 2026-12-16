@@ -4,8 +4,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-data class QueueItem(val id: String, val title: String = "")
-
 data class PlayerState(
     /** 車機連線中（Android Auto 的 YtCar Screen 還在，不論是否在前景） */
     val carConnected: Boolean = false,
@@ -16,11 +14,9 @@ data class PlayerState(
     val position: Int = 0,
     val duration: Int = 0,
     val playing: Boolean = false,
-    val queue: List<QueueItem> = emptyList(),
     /** 診斷用：最近的車機事件 */
     val events: List<String> = emptyList(),
-) {
-}
+)
 
 /** 車機播放器需要提供給 Controller 的操作 */
 interface CarPlayerHandle {
@@ -104,30 +100,6 @@ object PlaybackController {
         player?.load(id, 0)
     }
 
-    fun enqueue(item: QueueItem) {
-        _state.update { it.copy(queue = it.queue + item) }
-    }
-
-    fun updateQueueTitle(id: String, title: String) {
-        _state.update { s -> s.copy(queue = s.queue.map { if (it.id == id && it.title.isEmpty()) it.copy(title = title) else it }) }
-    }
-
-    fun removeFromQueue(index: Int) {
-        _state.update { s -> s.copy(queue = s.queue.filterIndexed { i, _ -> i != index }) }
-    }
-
-    fun clearQueue() = _state.update { it.copy(queue = emptyList()) }
-
-    fun playFromQueue(index: Int) {
-        val item = _state.value.queue.getOrNull(index) ?: return
-        removeFromQueue(index)
-        playNow(item.id, item.title)
-    }
-
-    fun next() {
-        if (_state.value.queue.isNotEmpty()) playFromQueue(0)
-    }
-
     fun togglePlay() { player?.setWantPlaying(!_state.value.playing) }
     fun setWantPlaying(play: Boolean) { player?.setWantPlaying(play) }
     fun seekBy(sec: Int) { player?.seekBy(sec) }
@@ -145,5 +117,6 @@ object PlaybackController {
         }
     }
 
-    fun onEnded() = next()
+    /** 影片播完：目前不做事（YouTube 自己的自動播放會接下一部） */
+    fun onEnded() {}
 }

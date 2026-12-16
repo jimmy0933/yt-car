@@ -80,6 +80,33 @@ class MainActivity : AppCompatActivity() {
         }
 
         handleShareIntent(intent)
+        if (savedInstanceState == null) askBatteryExemption()
+    }
+
+    private fun batteryExempt(): Boolean =
+        getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == true
+
+    /** 手機在背景時可能被省電機制停掉 YtCar（車機上就會消失），請使用者把 YtCar 排除在電池最佳化之外 */
+    private fun askBatteryExemption() {
+        if (batteryExempt()) return
+        val prefs = getSharedPreferences("ui", MODE_PRIVATE)
+        if (prefs.getBoolean("batteryNoAsk", false)) return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("允許 YtCar 在背景執行")
+            .setMessage("切去導航時 YtCar 會在背景，手機省電機制可能把它停掉，車機上的 YtCar 就會消失。建議允許 YtCar 不受電池最佳化限制。")
+            .setPositiveButton("允許") { _, _ -> requestBatteryExemption() }
+            .setNegativeButton("稍後", null)
+            .setNeutralButton("不要再問") { _, _ -> prefs.edit().putBoolean("batteryNoAsk", true).apply() }
+            .show()
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestBatteryExemption() {
+        val req = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            .setData(android.net.Uri.parse("package:$packageName"))
+        runCatching { startActivity(req) }.onFailure {
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -149,7 +176,8 @@ class MainActivity : AppCompatActivity() {
         val crash = YtCarApp.lastCrash(this)?.let { "\n\n⚠ 上次當掉：\n$it" } ?: ""
         val exit = YtCarApp.lastExit(this)?.let { "\n\n⚑ 程序結束紀錄：\n$it" } ?: ""
         val events = if (s.events.isEmpty()) "尚無車機事件" else s.events.joinToString("\n")
-        return "YtCar v${BuildConfig.VERSION_NAME}$crash$exit\n\n最近事件：\n$events"
+        val battery = if (batteryExempt()) "電池最佳化：已排除 ✓" else "電池最佳化：⚠ 未排除（可能被系統停掉）"
+        return "YtCar v${BuildConfig.VERSION_NAME}\n$battery$crash$exit\n\n最近事件：\n$events"
     }
 
     private fun showSettings() {
@@ -165,7 +193,11 @@ class MainActivity : AppCompatActivity() {
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("⚙ 設定／診斷")
             .setView(scroll)
-            .setPositiveButton("關閉", null)
+            .apply {
+                // 還沒排除電池最佳化時，主按鈕直接帶去設定
+                if (batteryExempt()) setPositiveButton("關閉", null)
+                else setPositiveButton("允許背景執行") { _, _ -> requestBatteryExemption() }
+            }
             .setNeutralButton("複製") { _, _ ->
                 val cm = getSystemService(android.content.ClipboardManager::class.java)
                 cm?.setPrimaryClip(android.content.ClipData.newPlainText("YtCar 診斷", diag))

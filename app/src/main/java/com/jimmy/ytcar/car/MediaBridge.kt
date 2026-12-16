@@ -12,6 +12,7 @@ import com.jimmy.ytcar.PlayerState
 /**
  * 讓系統把 YtCar 當成「正在播放的媒體」：
  * - MediaSession：Android Auto 下方的媒體控制、方向盤按鍵都會控制 YtCar
+ * - 上一首／下一首 = 倒退／快轉 10 秒
  */
 class MediaBridge(context: Context) {
     private val app = context.applicationContext
@@ -23,7 +24,7 @@ class MediaBridge(context: Context) {
         session.setCallback(object : MediaSession.Callback() {
             override fun onPlay() { PlaybackController.setWantPlaying(true) }
             override fun onPause() { PlaybackController.setWantPlaying(false) }
-            override fun onSkipToNext() { PlaybackController.next() }
+            override fun onSkipToNext() { PlaybackController.seekBy(10) }
             override fun onSkipToPrevious() { PlaybackController.seekBy(-10) }
             override fun onFastForward() { PlaybackController.seekBy(10) }
             override fun onRewind() { PlaybackController.seekBy(-10) }

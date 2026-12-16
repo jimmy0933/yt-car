@@ -14,12 +14,31 @@
 
 - 在手機的 YtCar 裡點任何一部影片 → 影片會送到車機播放，手機不會播。
 - 也可以在**官方 YouTube App** 按「分享」→ 選 YtCar，直接送到車機播放。
-- 方向盤／車機的媒體鍵（上一首、下一首、播放暫停）會控制 YtCar。
+- 方向盤／車機的媒體鍵會控制 YtCar：播放暫停；上一首／下一首 = 倒退／快轉 10 秒。
+- 播放中切去 Google 導航，影片會暫停；切回 YtCar 會接著播。在導航畫面時點的影片，切回來才開始播。
+- 遙控列右邊的 ⚙：診斷資訊（版本、電池最佳化狀態、當掉／程序結束紀錄、最近車機事件），可「複製」貼給開發者，或「清除紀錄」。
 
+## 三星手機注意
+
+三星的省電機制可能在 YtCar 退到背景（例如切去導航）時把它停掉，車機上的 YtCar 就會消失。請：
+
+1. 第一次開啟 YtCar 時按「允許」排除電池最佳化（或在 ⚙ 裡按「允許背景執行」）。
+2. 設定 → 電池 → 背景使用限制 → 把 YtCar 加到「永不睡眠的應用程式」。
+
+如果 YtCar 還是從車機消失：先在手機上打開 YtCar 一次再重新連車；不行再解除安裝重裝。
+
+
+## 測試（DHU，電腦模擬車機）
+
+1. 手機 Android Auto 設定 →「⋮」→「啟動資訊娛樂主機伺服器」。
+2. 電腦：`adb forward tcp:5277 tcp:5277`
+3. 執行 `%LOCALAPPDATA%\Android\Sdk\extras\google\auto\desktop-head-unit.exe`
+4. 看紀錄：`adb logcat -s YtCar AndroidRuntime`
 
 ## 技術概要
 
 - 以 Car App Library 的導航類 App 取得車機的 Surface → `VirtualDisplay` → `Presentation` → WebView（m.youtube.com）。
+- 車機收回畫面（切去別的 App）時只拔掉 VirtualDisplay 的輸出並暫停，WebView 保留；切回來接上新的 Surface 繼續播。
 - 手機端和車機端在同一個 process 裡，共用 WebView 的 Cookie（登入狀態）以及 `PlaybackController` 的狀態。
 - 每次 push 到 `main`，GitHub Actions 就會自動建置並發布 Release。版本號 = `0.1.<run number>`。
 - 簽章金鑰放在 GitHub Secrets（`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`），不放在 repo 裡。

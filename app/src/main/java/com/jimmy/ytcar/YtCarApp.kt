@@ -39,8 +39,12 @@ class YtCarApp : Application() {
         val prefs = getSharedPreferences("crash", Context.MODE_PRIVATE)
         val seen = prefs.getLong("exitSeen", 0L)
         val infos = am.getHistoricalProcessExitReasons(packageName, 0, 5)
-        val fresh = infos.filter { it.timestamp > seen }
-        if (fresh.isEmpty()) return
+        val fresh = infos.filter { it.timestamp > seen && !isRoutine(it) }
+        val newest = infos.maxOfOrNull { it.timestamp } ?: return
+        if (fresh.isEmpty()) {
+            prefs.edit().putLong("exitSeen", maxOf(seen, newest)).apply()
+            return
+        }
         val fmt = SimpleDateFormat("MM/dd HH:mm:ss", Locale.US)
         val text = fresh.take(3).joinToString("\n") { info ->
             val base = "${fmt.format(Date(info.timestamp))} ${reasonName(info.reason)}" +
@@ -48,9 +52,18 @@ class YtCarApp : Application() {
             if (info.reason == ApplicationExitInfo.REASON_ANR) base + "\n" + anrMain(info) else base
         }
         prefs.edit()
-            .putLong("exitSeen", fresh.maxOf { it.timestamp })
+            .putLong("exitSeen", maxOf(seen, newest))
             .putString("exit", text)
             .apply()
+    }
+
+    /** 安裝更新、使用者滑掉、WebView 沙箱程序收掉這類正常結束，不列入紀錄 */
+    @androidx.annotation.RequiresApi(30)
+    private fun isRoutine(info: ApplicationExitInfo): Boolean {
+        val desc = info.description ?: ""
+        return info.reason == ApplicationExitInfo.REASON_USER_REQUESTED ||
+            info.reason == 16 /* REASON_PACKAGE_UPDATED */ ||
+            desc.contains("isolated not needed", ignoreCase = true)
     }
 
     /** ANR 時，主執行緒卡在哪裡（前幾行堆疊） */
@@ -78,6 +91,9 @@ class YtCarApp : Application() {
         ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "初始化失敗"
         ApplicationExitInfo.REASON_EXIT_SELF -> "自行結束"
         ApplicationExitInfo.REASON_OTHER -> "其他"
+        14 -> "被系統凍結"
+        15 -> "App 狀態變更(停用/強制停止)"
+        16 -> "App 更新"
         else -> "原因$r"
     }
 
