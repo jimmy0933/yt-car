@@ -29,6 +29,8 @@ interface CarPlayerHandle {
     fun seekBy(sec: Int)
     fun seekTo(sec: Int)
     fun stopAndDestroy()
+    /** 播放器目前載入的影片 */
+    fun loadedId(): String?
 }
 
 /** 手機端（遙控）與車機端（播放）共用的單一狀態來源，全部在主執行緒呼叫。 */
@@ -37,10 +39,27 @@ object PlaybackController {
     val state: StateFlow<PlayerState> = _state
 
     private var player: CarPlayerHandle? = null
+    private var prefs: android.content.SharedPreferences? = null
+    private const val KEEP = 14
+
+    /** 從上次程序留下的事件紀錄接著記（程序被系統殺掉也看得到之前發生什麼事） */
+    fun init(context: android.content.Context) {
+        val p = context.getSharedPreferences("events", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        val old = p.getString("log", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+        _state.update { it.copy(events = old.takeLast(KEEP)) }
+    }
 
     fun log(msg: String) {
-        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
-        _state.update { it.copy(events = (it.events + "$t $msg").takeLast(6)) }
+        val t = java.text.SimpleDateFormat("MM/dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        _state.update { it.copy(events = (it.events + "$t $msg").takeLast(KEEP)) }
+        prefs?.edit()?.putString("log", _state.value.events.joinToString("\n"))?.apply()
+    }
+
+    /** 當掉前用：同步寫入 */
+    fun logSync(msg: String) {
+        log(msg)
+        prefs?.edit()?.putString("log", _state.value.events.joinToString("\n"))?.commit()
     }
 
     fun attach(p: CarPlayerHandle) {
@@ -50,10 +69,18 @@ object PlaybackController {
             old.stopAndDestroy()
         }
         player = p
-        log("播放器已建立 id=${_state.value.videoId ?: "-"}")
         _state.update { it.copy(carConnected = true, surfaceReady = true) }
         val s = _state.value
-        s.videoId?.let { p.load(it, s.position) }
+        val id = s.videoId
+        if (id != null && id != p.loadedId()) {
+            log("播放器就緒，載入 $id")
+            p.load(id, s.position)
+        } else if (id != null) {
+            log("播放器恢復，繼續播放")
+            p.setWantPlaying(true)
+        } else {
+            log("播放器就緒（尚未選片）")
+        }
     }
 
     fun detach(p: CarPlayerHandle) {

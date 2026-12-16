@@ -146,6 +146,21 @@ class CarPlayer(context: Context) : CarPlayerHandle {
         }
     }
 
+    override fun loadedId(): String? = currentId
+
+    /** 車機畫面被收回（例如切去導航）：只暫停，保留 WebView，切回來直接接著播，不重建 */
+    fun hide() {
+        wantPlaying = false
+        runCatching {
+            web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause();})", null)
+            web.onPause()
+        }
+    }
+
+    fun show() {
+        runCatching { web.onResume() }
+    }
+
     override fun stopAndDestroy() {
         stopPlayback()
         destroy()

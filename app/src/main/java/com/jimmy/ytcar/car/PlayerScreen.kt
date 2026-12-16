@@ -24,12 +24,18 @@ class PlayerScreen(carContext: CarContext) : Screen(carContext) {
 
             // 從別的 App（例如導航）切回來時，重新註冊畫面回呼，確保車機會再給我們畫面
             override fun onStart(owner: LifecycleOwner) {
+                PlaybackController.log("車機畫面回到前景")
                 carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
             }
 
+            override fun onStop(owner: LifecycleOwner) {
+                PlaybackController.log("車機畫面進入背景")
+            }
+
             override fun onDestroy(owner: LifecycleOwner) {
+                PlaybackController.log("車機畫面結束")
                 PlaybackController.setCarSession(false)
-                carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)
+                runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(null) }
                 renderer.release()
             }
         })
