@@ -14,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import com.jimmy.ytcar.CarPlayerHandle
+import com.jimmy.ytcar.CarSettings
 import com.jimmy.ytcar.PlaybackController
 import com.jimmy.ytcar.WebSetup
 import org.json.JSONObject
@@ -27,6 +28,7 @@ class CarPlayer(context: Context) : CarPlayerHandle {
 
     private var wantPlaying = true
     private var endedReported = false
+    private var lastQuality = ""
     private var currentId: String? = null
     private var destroyed = false
     private val media = MediaBridge(context)
@@ -34,7 +36,7 @@ class CarPlayer(context: Context) : CarPlayerHandle {
     private val tick = object : Runnable {
         override fun run() {
             if (destroyed) return
-            if (currentId != null) web.evaluateJavascript(tickJs(wantPlaying), ::onTick)
+            if (currentId != null) web.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
             handler.postDelayed(this, 1000)
         }
     }
@@ -60,7 +62,7 @@ class CarPlayer(context: Context) : CarPlayerHandle {
 
             override fun onPageFinished(view: WebView, url: String) {
                 PlaybackController.log("載入完成")
-                if (currentId != null) view.evaluateJavascript(tickJs(wantPlaying), null)
+                if (currentId != null) view.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), null)
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -94,7 +96,7 @@ class CarPlayer(context: Context) : CarPlayerHandle {
 
     override fun setWantPlaying(play: Boolean) {
         wantPlaying = play
-        web.evaluateJavascript(tickJs(play), ::onTick)
+        web.evaluateJavascript(tickJs(play, CarSettings.fill, CarSettings.quality), ::onTick)
     }
 
     override fun seekBy(sec: Int) {
@@ -122,6 +124,11 @@ class CarPlayer(context: Context) : CarPlayerHandle {
             title,
         )
         media.update(PlaybackController.state.value)
+        val q = o.optString("q")
+        if (q.isNotEmpty() && q != "unknown" && q != lastQuality) {
+            lastQuality = q
+            PlaybackController.log("目前畫質 ${CarSettings.qualityLabel(q)}")
+        }
         if (o.optBoolean("e") && !endedReported) {
             endedReported = true
             PlaybackController.onEnded()
@@ -147,6 +154,16 @@ class CarPlayer(context: Context) : CarPlayerHandle {
     }
 
     override fun loadedId(): String? = currentId
+
+    override fun applySettings(qualityChanged: Boolean) {
+        val id = currentId ?: return
+        if (qualityChanged) {
+            // 改回「自動」或換畫質：從目前位置重新載入最乾淨
+            load(id, PlaybackController.state.value.position)
+        } else {
+            web.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
+        }
+    }
 
     /** 車機畫面被收回（例如切去導航）：只暫停，保留 WebView，切回來直接接著播，不重建 */
     fun hide() {
@@ -203,18 +220,36 @@ video{position:absolute!important;top:0!important;left:0!important;width:100vw!i
 """
         private val CSS_JS: String = JSONObject.quote(CSS)
 
-        fun tickJs(want: Boolean): String = """
-(function(want){
+        private const val QUALITY_ORDER = "['hd2160','hd1440','hd1080','hd720','large','medium','small','tiny']"
+
+        fun tickJs(want: Boolean, fill: Boolean, quality: String): String = """
+(function(want,fill,q){
   if(!document.getElementById('ytcar-css')){var s=document.createElement('style');s.id='ytcar-css';
     s.textContent=$CSS_JS;(document.head||document.documentElement).appendChild(s);}
   var v=document.querySelector('video'); if(!v) return null;
+  v.style.setProperty('object-fit', fill?'cover':'contain', 'important');
   var mp=document.getElementById('movie_player');
   if(want && mp){ try{ if(mp.isMuted&&mp.isMuted()) mp.unMute(); if(mp.getVolume&&mp.getVolume()<100) mp.setVolume(100); }catch(e){} }
+  var cur='';
+  try{
+    if(mp&&mp.getPlaybackQuality) cur=mp.getPlaybackQuality();
+    if(q!=='auto'&&mp&&mp.getAvailableQualityLevels){
+      var av=mp.getAvailableQualityLevels()||[]; var order=$QUALITY_ORDER; var target=null;
+      for(var i=order.indexOf(q);i>=0&&i<order.length;i++){ if(av.indexOf(order[i])>=0){target=order[i];break;} }
+      var vid=(mp.getVideoData&&mp.getVideoData().video_id)||'';
+      var key=vid+'|'+target;
+      if(target&&cur!==target&&window.__ytcarQ!==key){
+        window.__ytcarQ=key;
+        if(mp.setPlaybackQualityRange) mp.setPlaybackQualityRange(target,target);
+        if(mp.setPlaybackQuality) mp.setPlaybackQuality(target);
+      }
+    }
+  }catch(e){}
   if(want && v.muted){ v.muted=false; }
   if(want && v.paused && !v.ended){ v.muted=false; var p=v.play(); if(p&&p.catch)p.catch(function(){}); }
   if(!want && !v.paused) v.pause();
-  return {t:v.currentTime||0,d:v.duration||0,p:!v.paused,e:v.ended,title:document.title||''};
-})($want)
+  return {t:v.currentTime||0,d:v.duration||0,p:!v.paused,e:v.ended,q:cur,title:document.title||''};
+})($want,$fill,'$quality')
 """
     }
 }

@@ -19,6 +19,7 @@ class YtCarApp : Application() {
     override fun onCreate() {
         super.onCreate()
         PlaybackController.init(this)
+        CarSettings.init(this)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             runCatching {

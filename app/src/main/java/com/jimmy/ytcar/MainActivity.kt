@@ -183,13 +183,48 @@ class MainActivity : AppCompatActivity() {
     private fun showSettings() {
         val diag = diagText()
         val pad = (16 * resources.displayMetrics.density).toInt()
-        val tv = TextView(this).apply {
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, pad)
+        }
+
+        // 車機畫質
+        box.addView(TextView(this).apply { text = "車機畫質"; textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        val group = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL }
+        CarSettings.QUALITIES.forEachIndexed { i, (label, code) ->
+            group.addView(android.widget.RadioButton(this).apply {
+                id = 1000 + i
+                text = label
+                isChecked = code == CarSettings.quality
+            })
+        }
+        group.setOnCheckedChangeListener { _, checkedId ->
+            val code = CarSettings.QUALITIES.getOrNull(checkedId - 1000)?.second ?: return@setOnCheckedChangeListener
+            if (code != CarSettings.quality) {
+                CarSettings.quality = code
+                PlaybackController.settingsChanged(qualityChanged = true)
+            }
+        }
+        box.addView(group)
+
+        // 填滿畫面
+        box.addView(androidx.appcompat.widget.SwitchCompat(this).apply {
+            text = "填滿畫面（去掉左右黑邊，上下會裁掉一點）"
+            isChecked = CarSettings.fill
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on ->
+                CarSettings.fill = on
+                PlaybackController.settingsChanged(qualityChanged = false)
+            }
+        })
+
+        box.addView(TextView(this).apply {
             text = diag
             textSize = 12f
             setTextIsSelectable(true)
-            setPadding(pad, pad, pad, pad)
-        }
-        val scroll = android.widget.ScrollView(this).apply { addView(tv) }
+            setPadding(0, pad / 2, 0, 0)
+        })
+        val scroll = android.widget.ScrollView(this).apply { addView(box) }
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("⚙ 設定／診斷")
             .setView(scroll)

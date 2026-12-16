@@ -27,6 +27,8 @@ interface CarPlayerHandle {
     fun stopAndDestroy()
     /** 播放器目前載入的影片 */
     fun loadedId(): String?
+    /** 手機改了畫質／填滿設定 */
+    fun applySettings(qualityChanged: Boolean)
 }
 
 /** 手機端（遙控）與車機端（播放）共用的單一狀態來源，全部在主執行緒呼叫。 */
@@ -98,6 +100,11 @@ object PlaybackController {
     fun playNow(id: String, title: String = "") {
         _state.update { it.copy(videoId = id, title = title, position = 0, duration = 0) }
         player?.load(id, 0)
+    }
+
+    fun settingsChanged(qualityChanged: Boolean) {
+        log("設定：畫質 ${CarSettings.qualityLabel()}、${if (CarSettings.fill) "填滿" else "完整"}")
+        player?.applySettings(qualityChanged)
     }
 
     fun togglePlay() { player?.setWantPlaying(!_state.value.playing) }
