@@ -87,6 +87,11 @@ class YtCarApp : Application() {
         fun lastCrash(context: Context): String? =
             context.getSharedPreferences("crash", Context.MODE_PRIVATE).getString("last", null)
 
+        fun clearDiag(context: Context) {
+            context.getSharedPreferences("crash", Context.MODE_PRIVATE).edit()
+                .remove("last").remove("exit").apply()
+        }
+
         fun lastExit(context: Context): String? =
             context.getSharedPreferences("crash", Context.MODE_PRIVATE).getString("exit", null)
     }

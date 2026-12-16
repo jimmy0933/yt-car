@@ -27,7 +27,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var status: TextView
     private lateinit var title: TextView
-    private lateinit var debug: TextView
     private lateinit var seek: SeekBar
     private lateinit var time: TextView
     private val main = Handler(Looper.getMainLooper())
@@ -41,7 +40,6 @@ class MainActivity : AppCompatActivity() {
         web = findViewById(R.id.web)
         status = findViewById(R.id.status)
         title = findViewById(R.id.title)
-        debug = findViewById(R.id.debug)
         seek = findViewById(R.id.seek)
         time = findViewById(R.id.time)
 
@@ -56,6 +54,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnHome).setOnClickListener { web.loadUrl(HOME) }
         findViewById<Button>(R.id.btnPlay).setOnClickListener { PlaybackController.togglePlay() }
+        findViewById<Button>(R.id.btnSettings).setOnClickListener { showSettings() }
 
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
@@ -136,15 +135,48 @@ class MainActivity : AppCompatActivity() {
         status.text = if (s.carConnected && s.surfaceReady) "🚗 車機已連線"
         else if (s.carConnected) "🚗 車機已連線，但 YtCar 畫面不在前景（在車機開啟 YtCar 後會從選好的影片開始播）"
         else "🚗 車機未連線（在 Android Auto 開啟 YtCar 後，點影片就會送到車機）"
-        val crash = YtCarApp.lastCrash(this)?.let { "\n⚠ 上次當掉：$it" } ?: ""
-        val exit = YtCarApp.lastExit(this)?.let { "\n⚑ 程序結束紀錄：\n$it" } ?: ""
-        debug.text = "YtCar v${BuildConfig.VERSION_NAME}$crash$exit\n" + (if (s.events.isEmpty()) "尚無車機事件（車機還沒有啟動 YtCar）" else s.events.joinToString("\n"))
         title.text = if (s.videoId == null) "尚未播放" else (if (s.playing) "▶ " else "⏸ ") + s.title
         seek.max = maxOf(s.duration, 1)
         if (!dragging) {
             seek.progress = s.position
             time.text = "${fmt(s.position)} / ${fmt(s.duration)}"
         }
+    }
+
+    /** ⚙ 設定／診斷：版本、當掉紀錄、程序結束紀錄、最近車機事件 */
+    private fun diagText(): String {
+        val s = PlaybackController.state.value
+        val crash = YtCarApp.lastCrash(this)?.let { "\n\n⚠ 上次當掉：\n$it" } ?: ""
+        val exit = YtCarApp.lastExit(this)?.let { "\n\n⚑ 程序結束紀錄：\n$it" } ?: ""
+        val events = if (s.events.isEmpty()) "尚無車機事件" else s.events.joinToString("\n")
+        return "YtCar v${BuildConfig.VERSION_NAME}$crash$exit\n\n最近事件：\n$events"
+    }
+
+    private fun showSettings() {
+        val diag = diagText()
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val tv = TextView(this).apply {
+            text = diag
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(pad, pad, pad, pad)
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(tv) }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("⚙ 設定／診斷")
+            .setView(scroll)
+            .setPositiveButton("關閉", null)
+            .setNeutralButton("複製") { _, _ ->
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("YtCar 診斷", diag))
+                toast("已複製診斷資料")
+            }
+            .setNegativeButton("清除紀錄") { _, _ ->
+                YtCarApp.clearDiag(this)
+                PlaybackController.clearLog()
+                toast("已清除紀錄")
+            }
+            .show()
     }
 
     private fun fmt(sec: Int): String {

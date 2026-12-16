@@ -62,16 +62,10 @@
                 android:layout_height="wrap_content"
                 android:textColor="#BBBBBB"
                 android:textSize="12sp" />
+
+            <Button android:id="@+id/btnSettings" style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:minWidth="0dp" android:text="⚙" android:textSize="22sp" />
         </LinearLayout>
-
-
-
-        <TextView
-            android:id="@+id/debug"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="6dp"
-            android:textColor="#777777"
-            android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>

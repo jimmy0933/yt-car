@@ -56,6 +56,11 @@ object PlaybackController {
         prefs?.edit()?.putString("log", _state.value.events.joinToString("\n"))?.apply()
     }
 
+    fun clearLog() {
+        _state.update { it.copy(events = emptyList()) }
+        prefs?.edit()?.remove("log")?.apply()
+    }
+
     /** 當掉前用：同步寫入 */
     fun logSync(msg: String) {
         log(msg)
