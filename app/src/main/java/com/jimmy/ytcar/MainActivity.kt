@@ -55,6 +55,13 @@ class MainActivity : AppCompatActivity() {
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 onPhoneUrl(url)
             }
+
+            // 手機端網頁渲染程序掛掉：重開畫面，不讓整個 YtCar 當掉（車機播放不受影響）
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                PlaybackController.log("手機端網頁程序結束，重新整理")
+                recreate()
+                return true
+            }
         }
         if (savedInstanceState == null) web.loadUrl(HOME) else web.restoreState(savedInstanceState)
 

@@ -38,7 +38,7 @@ object PlaybackController {
 
     private var player: CarPlayerHandle? = null
     private var prefs: android.content.SharedPreferences? = null
-    private const val KEEP = 14
+    private const val KEEP = 30
 
     /** 從上次程序留下的事件紀錄接著記（程序被系統殺掉也看得到之前發生什麼事） */
     fun init(context: android.content.Context) {

@@ -1,16 +1,23 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- 車頂 -->
-    <path android:fillColor="#FFFFFF" android:pathData="M38,49 L45,36 L64,36 L72,49 Z" />
-    <!-- 車身 -->
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M27,53 Q27,48 32,48 L77,48 Q82,48 82,53 L82,64 Q82,68 78,68 L31,68 Q27,68 27,64 Z" />
-    <!-- 車身上的播放鍵 -->
-    <path android:fillColor="@color/ic_bg" android:pathData="M50,51 L61,57.5 L50,64 Z" />
-    <!-- 車輪 -->
-    <path android:fillColor="#FFFFFF" android:pathData="M32,68 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M62,68 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0 Z" />
-    <path android:fillColor="@color/ic_bg" android:pathData="M36.5,68 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z" />
-    <path android:fillColor="@color/ic_bg" android:pathData="M66.5,68 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z" />
+    <!-- 方向盤外圈 -->
+    <path
+        android:pathData="M54,32 a22,22 0 1,1 0,44 a22,22 0 1,1 0,-44 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.5"
+        android:fillColor="#00000000" />
+    <!-- 左右輻條 -->
+    <path
+        android:pathData="M33,57 L43,57 M65,57 L75,57"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <!-- 中間的播放鍵 -->
+    <path
+        android:pathData="M50,46.5 L62,54 L50,61.5 Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round" />
 </vector>

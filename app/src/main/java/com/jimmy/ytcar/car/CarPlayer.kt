@@ -19,9 +19,11 @@ import org.json.JSONObject
 
 /** 車機端播放器：已登入的 m.youtube.com 觀看頁面，用 CSS 把影片撐滿全螢幕，用 JS 控制。 */
 @SuppressLint("SetJavaScriptEnabled")
-class CarPlayer(context: Context) : CarPlayerHandle {
+class CarPlayer(private val context: Context) : CarPlayerHandle {
     val root = FrameLayout(context)
-    private val web = WebView(context)
+    private var web: WebView
+    /** 網頁渲染程序掛掉後，這個 WebView 不能再用，要換一個新的 */
+    private var webDead = false
     private val handler = Handler(Looper.getMainLooper())
 
     private var wantPlaying = true
@@ -34,18 +36,25 @@ class CarPlayer(context: Context) : CarPlayerHandle {
     private val tick = object : Runnable {
         override fun run() {
             if (destroyed) return
-            if (currentId != null) web.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
+            if (currentId != null) js(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
             handler.postDelayed(this, 1000)
         }
     }
 
     init {
         root.setBackgroundColor(Color.BLACK)
-        web.setBackgroundColor(Color.BLACK)
-        WebSetup.apply(web)
-        web.webViewClient = object : WebViewClient() {
+        web = createWeb()
+        showIdle()
+        handler.post(tick)
+    }
+
+    private fun createWeb(): WebView {
+        val w = WebView(context)
+        w.setBackgroundColor(Color.BLACK)
+        WebSetup.apply(w)
+        w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                PlaybackController.log("載入 ${url.take(40)}")
+                if (currentId != null) PlaybackController.log("載入 ${url.take(48)}")
             }
 
             override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
@@ -53,34 +62,54 @@ class CarPlayer(context: Context) : CarPlayerHandle {
             }
 
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
-                PlaybackController.log("渲染程序當掉，重新載入")
-                currentId?.let { id -> handler.post { if (!destroyed) load(id, PlaybackController.state.value.position) } }
+                // 回傳 true 代表我們自己處理，YtCar 不會跟著當掉；舊的 WebView 不能再用，換一個新的
+                PlaybackController.log("網頁渲染程序結束（${if (detail.didCrash()) "當掉" else "被系統回收"}），重建播放器")
+                if (view === web) {
+                    webDead = true
+                    handler.post { if (!destroyed) replaceWeb() }
+                }
                 return true
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                PlaybackController.log("載入完成")
                 if (currentId != null) view.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), null)
             }
         }
-        web.webChromeClient = object : WebChromeClient() {
+        w.webChromeClient = object : WebChromeClient() {
             // 去掉 WebView 預設的灰色播放鍵縮圖
             override fun getDefaultVideoPoster(): Bitmap =
                 Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         }
-        root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        root.addView(w, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        return w
+    }
 
-        showIdle()
-        handler.post(tick)
+    private fun replaceWeb() {
+        val old = web
+        runCatching {
+            root.removeView(old)
+            old.destroy()
+        }
+        web = createWeb()
+        webDead = false
+        val id = currentId
+        if (id != null) load(id, PlaybackController.state.value.position) else showIdle()
+    }
+
+    /** 執行 JS；WebView 已銷毀或渲染程序掛掉時略過，避免 YtCar 當掉 */
+    private fun js(code: String, cb: ((String?) -> Unit)? = null) {
+        if (destroyed || webDead) return
+        runCatching { web.evaluateJavascript(code, cb?.let { f -> android.webkit.ValueCallback<String> { f(it) } }) }
     }
 
     private fun showIdle() {
         val html = """
             <html><body style="background:#000;color:#aaa;font-family:sans-serif;display:flex;
             align-items:center;justify-content:center;height:100vh;margin:0;font-size:5vh">
-            <div style="text-align:center"><div style="font-size:12vh;color:#f03">&#9654;</div>
+            <div style="text-align:center"><div style="font-size:12vh;color:#64B5F6">&#9654;</div>
             YtCar 已連線<br><span style="font-size:3.5vh">請在手機上選擇影片</span></div></body></html>
         """.trimIndent()
+        if (destroyed || webDead) return
         web.loadDataWithBaseURL("https://m.youtube.com/", html, "text/html", "utf-8", null)
     }
 
@@ -89,26 +118,21 @@ class CarPlayer(context: Context) : CarPlayerHandle {
         wantPlaying = true
         endedReported = false
         val t = if (startSec > 3) "&t=${startSec}s" else ""
+        if (destroyed || webDead) return
         web.loadUrl("https://m.youtube.com/watch?v=$id$t")
     }
 
     override fun setWantPlaying(play: Boolean) {
         wantPlaying = play
-        web.evaluateJavascript(tickJs(play, CarSettings.fill, CarSettings.quality), ::onTick)
+        js(tickJs(play, CarSettings.fill, CarSettings.quality), ::onTick)
     }
 
     override fun seekBy(sec: Int) {
-        web.evaluateJavascript(
-            "(function(){var v=document.querySelector('video');if(v)v.currentTime=Math.max(0,v.currentTime+($sec));})()",
-            null,
-        )
+        js("(function(){var v=document.querySelector('video');if(v)v.currentTime=Math.max(0,v.currentTime+($sec));})()")
     }
 
     override fun seekTo(sec: Int) {
-        web.evaluateJavascript(
-            "(function(){var v=document.querySelector('video');if(v)v.currentTime=$sec;})()",
-            null,
-        )
+        js("(function(){var v=document.querySelector('video');if(v)v.currentTime=$sec;})()")
     }
 
     private fun onTick(result: String?) {
@@ -141,7 +165,7 @@ class CarPlayer(context: Context) : CarPlayerHandle {
             // 改回「自動」或換畫質：從目前位置重新載入最乾淨
             load(id, PlaybackController.state.value.position)
         } else {
-            web.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
+            js(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
         }
     }
 
