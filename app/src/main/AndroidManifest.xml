@@ -48,6 +48,16 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".car.YtCarMediaService"
+            android:exported="true"
+            android:label="YtCar"
+            android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

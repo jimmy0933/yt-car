@@ -14,9 +14,10 @@ import com.jimmy.ytcar.PlayerState
  * - MediaSession：Android Auto 下方的媒體控制、方向盤按鍵都會控制 YtCar
  * - 上一首／下一首 = 倒退／快轉 10 秒
  */
-class MediaBridge(context: Context) {
+class MediaBridge private constructor(context: Context) {
     private val app = context.applicationContext
     private val session = MediaSession(app, "YtCar")
+    val token: MediaSession.Token get() = session.sessionToken
     private var lastTitle = ""
     private var lastDuration = -1
 
@@ -69,10 +70,11 @@ class MediaBridge(context: Context) {
         )
     }
 
-    fun release() {
-        runCatching {
-            session.isActive = false
-            session.release()
-        }
+    companion object {
+        @Volatile private var instance: MediaBridge? = null
+
+        /** 整個 App 共用一個 MediaSession（車機播放器和 Android Auto 媒體服務都用它） */
+        fun get(context: Context): MediaBridge =
+            instance ?: synchronized(this) { instance ?: MediaBridge(context).also { instance = it } }
     }
 }

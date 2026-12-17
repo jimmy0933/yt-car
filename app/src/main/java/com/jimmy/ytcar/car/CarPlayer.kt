@@ -29,7 +29,7 @@ class CarPlayer(context: Context) : CarPlayerHandle {
     private var lastQuality = ""
     private var currentId: String? = null
     private var destroyed = false
-    private val media = MediaBridge(context)
+    private val media = MediaBridge.get(context)
 
     private val tick = object : Runnable {
         override fun run() {
@@ -176,7 +176,6 @@ class CarPlayer(context: Context) : CarPlayerHandle {
     fun destroy() {
         destroyed = true
         handler.removeCallbacksAndMessages(null)
-        media.release()
         runCatching {
             web.stopLoading()
             (web.parent as? android.view.ViewGroup)?.removeView(web)
