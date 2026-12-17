@@ -51,6 +51,10 @@ android {
     }
 }
 
+configurations.all {
+    exclude(group = "com.android.support", module = "support-compat")
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
@@ -58,6 +62,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     // 非官方 Android Auto SDK（投影類 App 的 CarActivity），它需要舊版 support library（與 AndroidX 不同套件，不衝突）
     implementation("com.github.martoreto:aauto-sdk:v4.7@aar")
-    implementation("com.android.support:support-v4:25.4.0")
+    implementation("com.android.support:support-fragment:25.4.0")
     implementation("com.android.support:recyclerview-v7:25.4.0")
+    // support-compat 有幾個類別跟 androidx.core 重複，改用拿掉重複類別的版本（app/libs）
+    implementation(files("libs/support-compat-25.4.0-nodup.jar"))
 }
