@@ -51,7 +51,7 @@
         <service
             android:name=".car.YtCarMediaService"
             android:exported="true"
-            android:label="YtCar"
+            android:label="YtCar 媒體控制"
             android:icon="@mipmap/ic_launcher">
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService" />
