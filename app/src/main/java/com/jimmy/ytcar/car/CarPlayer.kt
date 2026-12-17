@@ -133,6 +133,31 @@ class CarPlayer(context: Context) : CarPlayerHandle {
         }
     }
 
+    override fun loadedId(): String? = currentId
+
+    override fun applySettings(qualityChanged: Boolean) {
+        val id = currentId ?: return
+        if (qualityChanged) {
+            // 改回「自動」或換畫質：從目前位置重新載入最乾淨
+            load(id, PlaybackController.state.value.position)
+        } else {
+            web.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
+        }
+    }
+
+    /** 車機畫面進入背景（例如切去導航）：只暫停，保留 WebView，切回來直接接著播，不重建 */
+    fun hide() {
+        wantPlaying = false
+        runCatching {
+            web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause();})", null)
+            web.onPause()
+        }
+    }
+
+    fun show() {
+        runCatching { web.onResume() }
+    }
+
     override fun stopAndDestroy() {
         stopPlayback()
         destroy()
