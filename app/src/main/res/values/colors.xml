@@ -1,4 +1,14 @@
 <resources>
     <color name="ic_bg">#1E88E5</color>
-    <color name="panel">#1E1E1E</color>
+    <color name="accent">#1E88E5</color>
+    <color name="accent_light">#64B5F6</color>
+    <color name="bg">#121316</color>
+    <color name="panel">#1C1F24</color>
+    <color name="card">#1E2126</color>
+    <color name="divider">#2C3036</color>
+    <color name="text_primary">#E8EAED</color>
+    <color name="text_secondary">#9AA0A6</color>
+    <color name="ok">#34A853</color>
+    <color name="warn">#FBBC04</color>
+    <color name="off">#5F6368</color>
 </resources>

@@ -32,6 +32,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="設定" />
+
         <service
             android:name=".car.YtCarAppService"
             android:exported="true"
