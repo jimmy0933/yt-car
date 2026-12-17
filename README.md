@@ -8,7 +8,7 @@
 2. **開啟 Android Auto 開發者模式**：手機設定 → Android Auto → 往下捲，連續點「版本」10 次 → 確定。
 3. 右上角「⋮」→ 開發人員設定 → 勾選 **「未知來源」**。
 4. 開啟 YtCar → 點右上角頭像登入 Google 帳號（只需要登入一次）。
-5. 手機連上車子 → 車機的 App 列表會出現 **YtCar**（它是以導航 App 的身分出現）→ 開啟。
+5. 手機連上車子 → 車機的 App 列表會出現 **YtCar** → 開啟。
 
 ## 使用
 
@@ -37,8 +37,9 @@
 
 ## 技術概要
 
-- 以 Car App Library 的導航類 App 取得車機的 Surface → `VirtualDisplay` → `Presentation` → WebView（m.youtube.com）。
-- 車機收回畫面（切去別的 App）時只拔掉 VirtualDisplay 的輸出並暫停，WebView 保留；切回來接上新的 Surface 繼續播。
+- 車機端用非官方 Android Auto SDK（`com.github.martoreto:aauto-sdk`，jitpack）的 `CarActivityService` / `CarActivity`，以「投影類」App 出現在車機上（與 Fermata Auto 相同機制），只需勾選「不明的來源」。車機畫面就是一般的 Android View：全螢幕 WebView（m.youtube.com），直接接收觸控。
+- 切去別的 App（例如導航）時暫停影片、保留 WebView；切回來接著播。
+- 這個 SDK 需要舊版 support library（`com.android.support:*:25.4.0`），套件名稱與 AndroidX 不同，可以並存。
 - 手機端和車機端在同一個 process 裡，共用 WebView 的 Cookie（登入狀態）以及 `PlaybackController` 的狀態。
 - 每次 push 到 `main`，GitHub Actions 就會自動建置並發布 Release。版本號 = `0.1.<run number>`。
 - 簽章金鑰放在 GitHub Secrets（`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`），不放在 repo 裡。

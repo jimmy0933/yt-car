@@ -44,6 +44,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = true }
+    // 舊版 support library 會觸發一些 lint 錯誤，自用 App 不需要擋編譯
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 dependencies {
@@ -51,6 +56,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.car.app:app:1.4.0")
-    implementation("androidx.car.app:app-projected:1.4.0")
+    // 非官方 Android Auto SDK（投影類 App 的 CarActivity），它需要舊版 support library（與 AndroidX 不同套件，不衝突）
+    implementation("com.github.martoreto:aauto-sdk:v4.7@aar")
+    implementation("com.android.support:support-v4:25.4.0")
+    implementation("com.android.support:recyclerview-v7:25.4.0")
 }

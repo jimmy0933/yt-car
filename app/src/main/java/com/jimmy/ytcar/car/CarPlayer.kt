@@ -6,8 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -133,49 +131,6 @@ class CarPlayer(context: Context) : CarPlayerHandle {
             endedReported = true
             PlaybackController.onEnded()
         }
-    }
-
-    /** 車機觸控點擊 → 轉給 WebView，讓 YouTube 播放器自己的控制介面（畫質、字幕、進度）可以操作 */
-    fun tap(x: Float, y: Float) {
-        handler.post {
-            if (destroyed) return@post
-            val t = SystemClock.uptimeMillis()
-            val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
-            web.dispatchTouchEvent(down)
-            down.recycle()
-            handler.postDelayed({
-                if (destroyed) return@postDelayed
-                val t2 = SystemClock.uptimeMillis()
-                val up = MotionEvent.obtain(t2, t2, MotionEvent.ACTION_UP, x, y, 0)
-                web.dispatchTouchEvent(up)
-                up.recycle()
-            }, 60)
-        }
-    }
-
-    override fun loadedId(): String? = currentId
-
-    override fun applySettings(qualityChanged: Boolean) {
-        val id = currentId ?: return
-        if (qualityChanged) {
-            // 改回「自動」或換畫質：從目前位置重新載入最乾淨
-            load(id, PlaybackController.state.value.position)
-        } else {
-            web.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
-        }
-    }
-
-    /** 車機畫面被收回（例如切去導航）：只暫停，保留 WebView，切回來直接接著播，不重建 */
-    fun hide() {
-        wantPlaying = false
-        runCatching {
-            web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause();})", null)
-            web.onPause()
-        }
-    }
-
-    fun show() {
-        runCatching { web.onResume() }
     }
 
     override fun stopAndDestroy() {
