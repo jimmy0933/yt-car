@@ -61,7 +61,8 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     // 非官方 Android Auto SDK（投影類 App 的 CarActivity），它需要舊版 support library（與 AndroidX 不同套件，不衝突）
-    implementation("com.github.martoreto:aauto-sdk:v4.7@aar")
+    // 取自 jitpack 的 com.github.martoreto:aauto-sdk:v4.7，修正了新版編譯工具不接受的 res/values/ids.xml
+    implementation(files("libs/aauto-sdk-v4.7-fixed.aar"))
     implementation("com.android.support:support-fragment:25.4.0")
     implementation("com.android.support:recyclerview-v7:25.4.0")
     // support-compat 有幾個類別跟 androidx.core 重複，改用拿掉重複類別的版本（app/libs）

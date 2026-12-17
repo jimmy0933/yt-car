@@ -37,7 +37,7 @@
 
 ## 技術概要
 
-- 車機端用非官方 Android Auto SDK（`com.github.martoreto:aauto-sdk`，jitpack）的 `CarActivityService` / `CarActivity`，以「投影類」App 出現在車機上（與 Fermata Auto 相同機制），只需勾選「不明的來源」。車機畫面就是一般的 Android View：全螢幕 WebView（m.youtube.com），直接接收觸控。
+- 車機端用非官方 Android Auto SDK（`com.github.martoreto:aauto-sdk:v4.7`，修正過資源檔後放在 `app/libs`）的 `CarActivityService` / `CarActivity`，以「投影類」App 出現在車機上（與 Fermata Auto 相同機制），只需勾選「不明的來源」。車機畫面就是一般的 Android View：全螢幕 WebView（m.youtube.com），直接接收觸控。
 - 切去別的 App（例如導航）時暫停影片、保留 WebView；切回來接著播。
 - 這個 SDK 需要舊版 support library（`com.android.support:*:25.4.0`），套件名稱與 AndroidX 不同，可以並存。
 - 手機端和車機端在同一個 process 裡，共用 WebView 的 Cookie（登入狀態）以及 `PlaybackController` 的狀態。
