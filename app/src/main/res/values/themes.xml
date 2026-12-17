@@ -19,22 +19,22 @@
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 
-    <style name="YtCar.CardTitle">
+    <style name="YtCarCardTitle">
         <item name="android:textColor">@color/accent_light</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:layout_marginBottom">12dp</item>
     </style>
-    <style name="YtCar.ItemTitle">
+    <style name="YtCarItemTitle">
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">16sp</item>
     </style>
-    <style name="YtCar.ItemSub">
+    <style name="YtCarItemSub">
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">13sp</item>
         <item name="android:layout_marginTop">2dp</item>
     </style>
-    <style name="YtCar.IconButton">
+    <style name="YtCarIconButton">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>
         <item name="android:background">?attr/selectableItemBackgroundBorderless</item>

@@ -104,7 +104,7 @@
 
             <ImageButton
                 android:id="@+id/btnHome"
-                style="@style/YtCar.IconButton"
+                style="@style/YtCarIconButton"
                 android:contentDescription="首頁"
                 android:src="@drawable/ic_home" />
 
@@ -130,7 +130,7 @@
 
             <ImageButton
                 android:id="@+id/btnSettings"
-                style="@style/YtCar.IconButton"
+                style="@style/YtCarIconButton"
                 android:contentDescription="設定"
                 android:src="@drawable/ic_settings" />
         </LinearLayout>

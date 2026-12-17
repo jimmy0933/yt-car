@@ -17,7 +17,7 @@
 
         <ImageButton
             android:id="@+id/btnBack"
-            style="@style/YtCar.IconButton"
+            style="@style/YtCarIconButton"
             android:contentDescription="返回"
             android:src="@drawable/ic_back" />
 
@@ -48,15 +48,15 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView style="@style/YtCar.CardTitle"
+                <TextView style="@style/YtCarCardTitle"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="車機播放" />
 
-                <TextView style="@style/YtCar.ItemTitle"
+                <TextView style="@style/YtCarItemTitle"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="畫質" />
 
-                <TextView style="@style/YtCar.ItemSub"
+                <TextView style="@style/YtCarItemSub"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="車機畫面不大，720p 就很清楚；選自動較省流量" />
 
@@ -101,11 +101,11 @@
                         android:layout_weight="1"
                         android:orientation="vertical">
 
-                        <TextView style="@style/YtCar.ItemTitle"
+                        <TextView style="@style/YtCarItemTitle"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
                             android:text="填滿畫面" />
 
-                        <TextView style="@style/YtCar.ItemSub"
+                        <TextView style="@style/YtCarItemSub"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
                             android:text="去掉左右黑邊，上下會裁掉一點" />
                     </LinearLayout>
@@ -126,7 +126,7 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView style="@style/YtCar.CardTitle"
+                <TextView style="@style/YtCarCardTitle"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="背景執行" />
 
@@ -144,7 +144,7 @@
 
                     <TextView
                         android:id="@+id/batteryText"
-                        style="@style/YtCar.ItemTitle"
+                        style="@style/YtCarItemTitle"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
@@ -158,7 +158,7 @@
                         android:text="允許" />
                 </LinearLayout>
 
-                <TextView style="@style/YtCar.ItemSub"
+                <TextView style="@style/YtCarItemSub"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="三星手機另外到：設定 → 電池 → 背景使用限制 → 把 YtCar 加到「永不睡眠的應用程式」，避免切去導航時 YtCar 被停掉。" />
@@ -173,13 +173,13 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView style="@style/YtCar.CardTitle"
+                <TextView style="@style/YtCarCardTitle"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="診斷" />
 
                 <TextView
                     android:id="@+id/versionText"
-                    style="@style/YtCar.ItemTitle"
+                    style="@style/YtCarItemTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content" />
 
