@@ -4,6 +4,8 @@
 
 ## 安裝
 
+> 套件名稱自 v0.1.28 起改為 `com.jimmy.carvideo`（舊的 `com.jimmy.ytcar` 疑似被 Android Auto 擋住）。從舊版升級要先解除安裝舊版。
+
 1. 到 [Releases](../../releases/latest) 下載最新的 `YtCar-*.apk`，在手機上安裝。
 2. **開啟 Android Auto 開發者模式**：手機設定 → Android Auto → 往下捲，連續點「版本」10 次 → 確定。
 3. 右上角「⋮」→ 開發人員設定 → 勾選 **「未知來源」**。
