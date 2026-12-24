@@ -16,6 +16,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** 設定：車機畫質、填滿畫面、背景執行（電池最佳化）、診斷 */
@@ -80,7 +82,8 @@ class SettingsActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                PlaybackController.state.collect { renderDiag() }
+                // 只在事件有變時更新；播放中每秒重畫會讓選取的文字一直跳掉
+                PlaybackController.state.map { it.events }.distinctUntilChanged().collect { renderDiag() }
             }
         }
     }

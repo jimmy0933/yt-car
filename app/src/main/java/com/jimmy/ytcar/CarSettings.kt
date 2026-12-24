@@ -29,5 +29,12 @@ object CarSettings {
         set(v) { prefs?.edit()?.putBoolean("fill", v)?.apply() }
 
     fun qualityLabel(code: String = quality): String =
-        QUALITIES.firstOrNull { it.second == code }?.first ?: code
+        QUALITIES.firstOrNull { it.second == code }?.first ?: when (code) {
+            "hd2160" -> "2160p"
+            "hd1440" -> "1440p"
+            "medium" -> "360p"
+            "small" -> "240p"
+            "tiny" -> "144p"
+            else -> code
+        }
 }

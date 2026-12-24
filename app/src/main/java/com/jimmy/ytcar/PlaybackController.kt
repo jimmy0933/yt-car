@@ -38,6 +38,8 @@ object PlaybackController {
 
     private var player: CarPlayerHandle? = null
     private var prefs: android.content.SharedPreferences? = null
+    /** YtCar 在車機背景時選了影片：切回來要從頭載入（即使跟原本是同一部） */
+    private var reload = false
     private const val KEEP = 30
 
     /** 從上次程序留下的事件紀錄接著記（程序被系統殺掉也看得到之前發生什麼事） */
@@ -75,15 +77,15 @@ object PlaybackController {
         _state.update { it.copy(carConnected = true, surfaceReady = true) }
         val s = _state.value
         val id = s.videoId
-        if (id != null && id != p.loadedId()) {
+        if (id != null && (reload || id != p.loadedId())) {
             log("播放器就緒，載入 $id")
             p.load(id, s.position)
         } else if (id != null) {
-            log("播放器恢復，繼續播放")
-            p.setWantPlaying(true)
+            log("播放器恢復") // 離開前在播就繼續播，離開前是暫停就維持暫停
         } else {
             log("播放器就緒（尚未選片）")
         }
+        reload = false
     }
 
     fun detach(p: CarPlayerHandle) {
@@ -99,7 +101,14 @@ object PlaybackController {
 
     fun playNow(id: String, title: String = "") {
         _state.update { it.copy(videoId = id, title = title, position = 0, duration = 0) }
-        player?.load(id, 0)
+        val p = player
+        if (p != null) p.load(id, 0) else reload = true
+    }
+
+    /** 車機自己換了影片（自動播放下一部，或在車機上點的） */
+    fun onVideoChanged(id: String) {
+        log("車機換到影片 $id")
+        _state.update { it.copy(videoId = id, position = 0, duration = 0) }
     }
 
     fun settingsChanged(qualityChanged: Boolean) {

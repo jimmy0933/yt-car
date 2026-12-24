@@ -56,14 +56,14 @@ class MainActivity : AppCompatActivity() {
                 onPhoneUrl(url)
             }
 
-            // 手機端網頁渲染程序掛掉：重開畫面，不讓整個 YtCar 當掉（車機播放不受影響）
+            // 手機端網頁渲染程序掛掉：重開畫面，不讓整個 YtCar 當掉
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                 PlaybackController.log("手機端網頁程序結束，重新整理")
                 recreate()
                 return true
             }
         }
-        if (savedInstanceState == null) web.loadUrl(HOME) else web.restoreState(savedInstanceState)
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(HOME)
 
         findViewById<ImageButton>(R.id.btnHome).setOnClickListener { web.loadUrl(HOME) }
         btnPlay.setOnClickListener { PlaybackController.togglePlay() }
@@ -119,7 +119,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        web.saveState(outState)
+        runCatching { web.saveState(outState) }
+    }
+
+    override fun onDestroy() {
+        // 不銷毀的話，關掉畫面後手機上的影片可能還在背景出聲，也會一直占記憶體
+        main.removeCallbacksAndMessages(null)
+        runCatching {
+            (web.parent as? android.view.ViewGroup)?.removeView(web)
+            web.destroy()
+        }
+        super.onDestroy()
     }
 
     override fun onPause() {

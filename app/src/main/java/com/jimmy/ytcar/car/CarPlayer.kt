@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -24,8 +26,17 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     private var web: WebView
     /** 網頁渲染程序掛掉後，這個 WebView 不能再用，要換一個新的 */
     private var webDead = false
+    /** 車機畫面在背景（例如切去導航）：不播放，也不回報狀態 */
+    private var hidden = false
+    /** 剛要求載入、但頁面還沒換過去的影片；換過去之前，舊頁面回報的進度一律忽略 */
+    private var pendingId: String? = null
+    private var pendingAt = 0L
+    private var loadedQuality = ""
+    private val crashTimes = ArrayDeque<Long>()
+    private val audio = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
 
+    /** 使用者想不想播（切去背景、講電話時不會改變它，回來才能恢復原本的狀態） */
     private var wantPlaying = true
     private var endedReported = false
     private var lastQuality = ""
@@ -36,9 +47,17 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     private val tick = object : Runnable {
         override fun run() {
             if (destroyed) return
-            if (currentId != null) js(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
+            if (currentId != null && !hidden) runTick()
             handler.postDelayed(this, 1000)
         }
+    }
+
+    private fun runTick() = js(tickJs(wantPlaying && !hidden && !inCall(), CarSettings.fill, CarSettings.quality), ::onTick)
+
+    /** 來電、通話中先暫停，講完自動恢復 */
+    private fun inCall(): Boolean = when (audio?.mode) {
+        AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> true
+        else -> false
     }
 
     init {
@@ -66,13 +85,14 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
                 PlaybackController.log("網頁渲染程序結束（${if (detail.didCrash()) "當掉" else "被系統回收"}），重建播放器")
                 if (view === web) {
                     webDead = true
-                    handler.post { if (!destroyed) replaceWeb() }
+                    // 在背景時先不重建，等切回來（show）再建，免得影片在導航時自己播起來
+                    handler.post { if (!destroyed && !hidden) replaceWeb() }
                 }
                 return true
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                if (currentId != null) view.evaluateJavascript(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), null)
+                if (currentId != null && !hidden && view === web) runTick()
             }
         }
         w.webChromeClient = object : WebChromeClient() {
@@ -85,15 +105,38 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     }
 
     private fun replaceWeb() {
+        if (!webDead) return
+        val now = SystemClock.elapsedRealtime()
+        crashTimes.addLast(now)
+        while (now - crashTimes.first() > 60_000) crashTimes.removeFirst()
+        val giveUp = crashTimes.size > 3
         val old = web
         runCatching {
             root.removeView(old)
             old.destroy()
         }
-        web = createWeb()
+        try {
+            web = createWeb()
+        } catch (e: Exception) {
+            PlaybackController.log("重建播放器失敗：${e.javaClass.simpleName} ${e.message}")
+            return
+        }
         webDead = false
         val id = currentId
-        if (id != null) load(id, PlaybackController.state.value.position) else showIdle()
+        when {
+            id == null -> showIdle()
+            giveUp -> {
+                // 同一部影片一直讓網頁當掉就別再試，等使用者重新選片
+                PlaybackController.log("一分鐘內當掉太多次，停止自動重播")
+                currentId = null
+                showIdle()
+            }
+            else -> {
+                val keep = wantPlaying
+                load(id, PlaybackController.state.value.position)
+                wantPlaying = keep
+            }
+        }
     }
 
     /** 執行 JS；WebView 已銷毀或渲染程序掛掉時略過，避免 YtCar 當掉 */
@@ -115,6 +158,9 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
 
     override fun load(id: String, startSec: Int) {
         currentId = id
+        pendingId = id
+        pendingAt = SystemClock.elapsedRealtime()
+        loadedQuality = CarSettings.quality
         wantPlaying = true
         endedReported = false
         val t = if (startSec > 3) "&t=${startSec}s" else ""
@@ -124,7 +170,8 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
 
     override fun setWantPlaying(play: Boolean) {
         wantPlaying = play
-        js(tickJs(play, CarSettings.fill, CarSettings.quality), ::onTick)
+        js("window.__ytcarU=null;") // 遙控器的指令優先，清掉還沒處理的車機觸控
+        if (!hidden) runTick()
     }
 
     override fun seekBy(sec: Int) {
@@ -136,8 +183,26 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     }
 
     private fun onTick(result: String?) {
-        if (destroyed || result == null || result == "null") return
+        if (destroyed || hidden || result == null || result == "null") return
         val o = runCatching { JSONObject(result) }.getOrNull() ?: return
+        val vid = o.optString("v")
+        if (pendingId != null) {
+            // 還是上一部影片的頁面；最多等 10 秒，免得網址格式特殊時一直沒有進度
+            if (vid != pendingId && SystemClock.elapsedRealtime() - pendingAt < 10_000) return
+            pendingId = null
+        }
+        // 在車機上直接點播放器的暫停／播放：照使用者的意思，不要一秒後又自動播
+        when (o.optString("u")) {
+            "pause" -> wantPlaying = false
+            "play" -> wantPlaying = true
+        }
+        // YouTube 自動接下一部，或在車機上點了別的影片
+        if (vid.isNotEmpty() && vid != currentId) {
+            currentId = vid
+            wantPlaying = true
+            endedReported = false
+            PlaybackController.onVideoChanged(vid)
+        }
         val title = o.optString("title").removeSuffix(" - YouTube").trim()
         PlaybackController.onStatus(
             o.optDouble("t", 0.0).toInt(),
@@ -165,13 +230,14 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
             // 改回「自動」或換畫質：從目前位置重新載入最乾淨
             load(id, PlaybackController.state.value.position)
         } else {
-            js(tickJs(wantPlaying, CarSettings.fill, CarSettings.quality), ::onTick)
+            if (!hidden) runTick()
         }
     }
 
     /** 車機畫面進入背景（例如切去導航）：只暫停，保留 WebView，切回來直接接著播，不重建 */
     fun hide() {
-        wantPlaying = false
+        hidden = true
+        media.update(PlaybackController.state.value)
         runCatching {
             web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause();})", null)
             web.onPause()
@@ -179,7 +245,17 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     }
 
     fun show() {
-        runCatching { web.onResume() }
+        hidden = false
+        media.setActive(true)
+        if (webDead) replaceWeb() else runCatching { web.onResume() }
+        // 在背景時改過畫質：重新載入才會套用
+        val id = currentId
+        if (id != null && loadedQuality != CarSettings.quality) {
+            val keep = wantPlaying
+            load(id, PlaybackController.state.value.position)
+            wantPlaying = keep
+        }
+        if (currentId != null) runTick()
     }
 
     override fun stopAndDestroy() {
@@ -199,6 +275,7 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
 
     fun destroy() {
         destroyed = true
+        media.setActive(false)
         handler.removeCallbacksAndMessages(null)
         runCatching {
             web.stopLoading()
@@ -227,6 +304,23 @@ video{position:absolute!important;top:0!important;left:0!important;width:100vw!i
 
         fun tickJs(want: Boolean, fill: Boolean, quality: String): String = """
 (function(want,fill,q){
+  if(!window.__ytcarInit){
+    window.__ytcarInit=true;
+    window.__ytcarId=function(){
+      var m=location.pathname.match(/^\/(?:shorts|live)\/([A-Za-z0-9_-]{11})/);
+      return new URLSearchParams(location.search).get('v')||(m?m[1]:'');};
+    var touched=0;
+    ['touchstart','touchmove','touchend','mousedown','click'].forEach(function(n){
+      document.addEventListener(n,function(){touched=Date.now();},true);});
+    ['pause','play'].forEach(function(n){
+      document.addEventListener(n,function(e){
+        if(e.target&&e.target.tagName==='VIDEO'&&!e.target.ended&&Date.now()-touched<1500) window.__ytcarU={a:n,v:window.__ytcarId()};
+      },true);});
+  }
+  var id=window.__ytcarId();
+  var u=window.__ytcarU; window.__ytcarU=null;
+  u=(u&&u.v===id)?u.a:'';
+  if(u==='pause') want=false;
   if(!document.getElementById('ytcar-css')){var s=document.createElement('style');s.id='ytcar-css';
     s.textContent=$CSS_JS;(document.head||document.documentElement).appendChild(s);}
   var v=document.querySelector('video'); if(!v) return null;
@@ -251,7 +345,7 @@ video{position:absolute!important;top:0!important;left:0!important;width:100vw!i
   if(want && v.muted){ v.muted=false; }
   if(want && v.paused && !v.ended){ v.muted=false; var p=v.play(); if(p&&p.catch)p.catch(function(){}); }
   if(!want && !v.paused) v.pause();
-  return {t:v.currentTime||0,d:v.duration||0,p:!v.paused,e:v.ended,q:cur,title:document.title||''};
+  return {t:v.currentTime||0,d:v.duration||0,p:!v.paused,e:v.ended,q:cur,v:id,u:u,title:document.title||''};
 })($want,$fill,'$quality')
 """
     }

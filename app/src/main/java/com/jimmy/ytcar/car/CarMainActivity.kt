@@ -35,8 +35,9 @@ class CarMainActivity : CarActivity() {
         super.onStart()
         PlaybackController.log("車機畫面回到前景")
         player?.let {
+            // 先 attach（決定要播哪部、清掉舊播放器）再 show（恢復播放）
+            runCatching { PlaybackController.attach(it) }
             runCatching { it.show() }
-            PlaybackController.attach(it)
         }
     }
 

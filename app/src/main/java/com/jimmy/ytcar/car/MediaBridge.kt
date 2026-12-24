@@ -31,13 +31,20 @@ class MediaBridge private constructor(context: Context) {
             override fun onRewind() { PlaybackController.seekBy(-10) }
             override fun onSeekTo(pos: Long) { PlaybackController.seekTo((pos / 1000).toInt()) }
         }, Handler(Looper.getMainLooper()))
-        session.isActive = true
         publish(PlaybackController.state.value)
     }
 
     /** 每秒由 CarPlayer 呼叫 */
     fun update(s: PlayerState) {
         publish(s)
+    }
+
+    /** 只有車機上的播放器存在時才算「使用中」，否則會搶走手機其他 App 的耳機／媒體鍵 */
+    fun setActive(active: Boolean) {
+        runCatching {
+            if (!active) publish(PlaybackController.state.value.copy(videoId = null, playing = false))
+            session.isActive = active
+        }
     }
 
     private fun publish(s: PlayerState) {
