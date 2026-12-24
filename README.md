@@ -4,9 +4,9 @@
 
 ## 安裝
 
-> 套件名稱自 v0.1.28 起改為 `com.jimmy.carvideo`（舊的 `com.jimmy.ytcar` 疑似被 Android Auto 擋住）。從舊版升級要先解除安裝舊版。
+> 套件名稱自 v0.1.28 起改為 `com.jimmy.carvideo`。從舊版升級要先解除安裝舊版。
 
-1. 到 [Releases](../../releases/latest) 下載最新的 `YtCar-*.apk`，在手機上安裝。
+1. 到 [Releases](../../releases/latest) 下載最新的 `YtCar-*.apk`，**用 UnknownAuto 安裝**（見下面「實車看不到 YtCar」）；只在 DHU 測試的話，用檔案管理員安裝即可。
 2. **開啟 Android Auto 開發者模式**：手機設定 → Android Auto → 往下捲，連續點「版本」10 次 → 確定。
 3. 右上角「⋮」→ 開發人員設定 → 勾選 **「未知來源」**。
 4. 開啟 YtCar → 點右上角頭像登入 Google 帳號（只需要登入一次）。
@@ -27,7 +27,15 @@
 1. 第一次開啟 YtCar 時按「允許」排除電池最佳化（或在 ⚙ 裡按「允許背景執行」）。
 2. 設定 → 電池 → 背景使用限制 → 把 YtCar 加到「永不睡眠的應用程式」。
 
-如果 YtCar 還是從車機消失：先在手機上打開 YtCar 一次再重新連車；不行再解除安裝重裝。
+## 實車看不到 YtCar（只剩「YtCar 媒體控制」）
+
+Android Auto 接實車時會檢查 App 的安裝來源，不是 Google Play 安裝的投影類 App 會被藏起來；接 DHU 時不檢查，所以 DHU 正常不代表實車正常。「不明的來源」管不到這一項。（根據社群分析，非官方文件。）
+
+1. 在手機安裝並啟動 [Shizuku](https://shizuku.rikka.app/)（用無線偵錯；手機重開機後要重新啟動）。
+2. 安裝 [UnknownAuto](https://github.com/GitMag/UnknownAuto)，用它開啟 `YtCar-*.apk` 並按 Install。
+3. 開 YtCar → ⚙ → 診斷，第一行顯示「✓ 安裝來源：Google Play」再接車。
+
+**之後每次更新都要用 UnknownAuto 安裝**，用其他方式更新會把安裝來源蓋掉，YtCar 又會消失。
 
 
 ## 測試（DHU，電腦模擬車機）
@@ -39,7 +47,7 @@
 
 ## 技術概要
 
-- 車機端用非官方 Android Auto SDK（`com.github.martoreto:aauto-sdk:v4.7`，修正過資源檔後放在 `app/libs`）的 `CarActivityService` / `CarActivity`，以「投影類」App 出現在車機上（與 Fermata Auto 相同機制），只需勾選「不明的來源」。車機畫面就是一般的 Android View：全螢幕 WebView（m.youtube.com），直接接收觸控。
+- 車機端用非官方 Android Auto SDK（`com.github.martoreto:aauto-sdk:v4.7`，修正過資源檔後放在 `app/libs`）的 `CarActivityService` / `CarActivity`，以「投影類」App 出現在車機上（與 Fermata Auto 相同機制）。需要勾選「不明的來源」，實車另外會檢查安裝來源。車機畫面就是一般的 Android View：全螢幕 WebView（m.youtube.com），直接接收觸控。
 - 切去別的 App（例如導航）時暫停影片、保留 WebView；切回來接著播。
 - 這個 SDK 需要舊版 support library（`com.android.support:*:25.4.0`），套件名稱與 AndroidX 不同，可以並存。
 - 手機端和車機端在同一個 process 裡，共用 WebView 的 Cookie（登入狀態）以及 `PlaybackController` 的狀態。

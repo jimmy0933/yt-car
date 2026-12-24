@@ -104,7 +104,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun renderDiag() {
         val s = PlaybackController.state.value
-        val parts = mutableListOf<String>()
+        val parts = mutableListOf(InstallSource.describe(this))
         YtCarApp.lastCrash(this)?.let { parts += "⚠ 上次當掉\n$it" }
         YtCarApp.lastExit(this)?.let { parts += "⚑ 程序結束紀錄\n$it" }
         parts += "最近事件\n" + (if (s.events.isEmpty()) "（無）" else s.events.joinToString("\n"))

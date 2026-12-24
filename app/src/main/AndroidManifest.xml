@@ -5,6 +5,13 @@
     <!-- 請求排除電池最佳化：避免三星等手機在切去導航時把 YtCar 停掉 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- 讀取自己的安裝來源時，要看得到這幾個安裝程式，否則系統會回傳空白 -->
+    <queries>
+        <package android:name="com.android.vending" />
+        <package android:name="com.google.android.packageinstaller" />
+        <package android:name="com.android.shell" />
+    </queries>
+
     <application
         android:name=".YtCarApp"
         android:label="YtCar"
