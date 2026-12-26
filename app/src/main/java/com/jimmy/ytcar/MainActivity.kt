@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusDot: android.view.View
     private lateinit var btnPlay: ImageButton
     private val main = Handler(Looper.getMainLooper())
+    private val installBlocked by lazy { InstallSource.blocked(this) }
     private var dragging = false
     private var lastHandled: Pair<String, Long>? = null
 
@@ -94,7 +95,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        handleShareIntent(intent)
+        // 畫面重建或從「最近使用」打開時，系統會重送同一個分享，不能再播一次
+        val replayed = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (savedInstanceState == null && !replayed) handleShareIntent(intent)
         if (savedInstanceState == null) askBatteryExemption()
     }
 
@@ -158,12 +161,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendToCar(id: String) {
         val s = PlaybackController.state.value
-        if (!s.carConnected) {
-            toast("車機未連線：請先在 Android Auto 中開啟 YtCar")
-            return
-        }
         PlaybackController.playNow(id)
-        toast(if (s.surfaceReady) "▶ 已在車機播放" else "已送到車機，開啟車機上的 YtCar 後開始播放")
+        toast(
+            when {
+                s.surfaceReady -> "▶ 已在車機播放"
+                s.carConnected -> "已送到車機，開啟車機上的 YtCar 後開始播放"
+                else -> "車機未連線，已記住這部，在車機開啟 YtCar 後播放"
+            }
+        )
     }
 
     private fun pausePhoneVideo() {
@@ -175,6 +180,7 @@ class MainActivity : AppCompatActivity() {
         val (color, text) = when {
             s.carConnected && s.surfaceReady -> R.color.ok to "車機已連線"
             s.carConnected -> R.color.warn to "YtCar 在車機背景，切回 YtCar 後開始播"
+            installBlocked -> R.color.warn to "安裝來源不對，實車可能看不到 YtCar（請用 UnknownAuto 安裝）"
             else -> R.color.off to "車機未連線・在 Android Auto 開啟 YtCar"
         }
         status.text = text
@@ -183,6 +189,9 @@ class MainActivity : AppCompatActivity() {
         )
         title.text = if (s.videoId == null) "尚未播放" else s.title.ifBlank { "載入中…" }
         btnPlay.setImageResource(if (s.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        btnPlay.isEnabled = s.surfaceReady
+        btnPlay.alpha = if (s.surfaceReady) 1f else 0.4f
+        seek.isEnabled = s.surfaceReady
         seek.max = maxOf(s.duration, 1)
         timeDur.text = fmt(s.duration)
         if (!dragging) {

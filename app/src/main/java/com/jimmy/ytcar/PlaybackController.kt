@@ -40,7 +40,7 @@ object PlaybackController {
     private var prefs: android.content.SharedPreferences? = null
     /** YtCar 在車機背景時選了影片：切回來要從頭載入（即使跟原本是同一部） */
     private var reload = false
-    private const val KEEP = 30
+    private const val KEEP = 60
 
     /** 從上次程序留下的事件紀錄接著記（程序被系統殺掉也看得到之前發生什麼事） */
     fun init(context: android.content.Context) {
@@ -48,6 +48,24 @@ object PlaybackController {
         prefs = p
         val old = p.getString("log", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
         _state.update { it.copy(events = old.takeLast(KEEP)) }
+        // 導航途中 YtCar 被系統收掉再開：接回剛才那部。隔太久就不接，免得一上車就播舊影片
+        val id = p.getString("lastId", null)
+        val age = System.currentTimeMillis() - p.getLong("lastAt", 0L)
+        if (id != null && age in 0..RESUME_MS) {
+            _state.update {
+                it.copy(videoId = id, title = p.getString("lastTitle", "") ?: "", position = p.getInt("lastPos", 0))
+            }
+        }
+    }
+
+    private const val RESUME_MS = 2 * 60 * 60 * 1000L
+    private var savedAt = 0L
+
+    private fun saveLast() {
+        val s = _state.value
+        savedAt = android.os.SystemClock.elapsedRealtime()
+        prefs?.edit()?.putString("lastId", s.videoId)?.putString("lastTitle", s.title)
+            ?.putInt("lastPos", s.position)?.putLong("lastAt", System.currentTimeMillis())?.apply()
     }
 
     fun log(msg: String) {
@@ -92,6 +110,7 @@ object PlaybackController {
         if (player === p) {
             player = null
             _state.update { it.copy(surfaceReady = false, playing = false) }
+            if (_state.value.videoId != null) saveLast()
         }
     }
 
@@ -103,6 +122,7 @@ object PlaybackController {
         _state.update { it.copy(videoId = id, title = title, position = 0, duration = 0) }
         val p = player
         if (p != null) p.load(id, 0) else reload = true
+        saveLast()
     }
 
     /** 車機自己換了影片（自動播放下一部，或在車機上點的） */
@@ -131,7 +151,11 @@ object PlaybackController {
                 title = title.ifBlank { it.title },
             )
         }
+        if (playing && android.os.SystemClock.elapsedRealtime() - savedAt > 10_000) saveLast()
     }
+
+    /** 播放器放棄播放（網頁一直當掉） */
+    fun onStopped() { _state.update { it.copy(playing = false) } }
 
     /** 影片播完：目前不做事（YouTube 自己的自動播放會接下一部） */
     fun onEnded() {}

@@ -6,6 +6,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.jimmy.ytcar.PlaybackController
 import com.jimmy.ytcar.PlayerState
 
@@ -20,6 +21,9 @@ class MediaBridge private constructor(context: Context) {
     val token: MediaSession.Token get() = session.sessionToken
     private var lastTitle = ""
     private var lastDuration = -1
+    private var lastState = -1
+    private var lastPosition = 0L
+    private var lastSentAt = 0L
 
     init {
         session.setCallback(object : MediaSession.Callback() {
@@ -64,6 +68,13 @@ class MediaBridge private constructor(context: Context) {
             s.playing -> PlaybackState.STATE_PLAYING
             else -> PlaybackState.STATE_PAUSED
         }
+        // 播放中系統會自己推算進度，狀態沒變、位置也對得上就不用每秒送一次
+        val now = SystemClock.elapsedRealtime()
+        val expected = lastPosition + if (lastState == PlaybackState.STATE_PLAYING) (now - lastSentAt) / 1000 else 0
+        if (state == lastState && kotlin.math.abs(s.position - expected) <= 2) return
+        lastState = state
+        lastPosition = s.position.toLong()
+        lastSentAt = now
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(

@@ -31,6 +31,10 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     /** 剛要求載入、但頁面還沒換過去的影片；換過去之前，舊頁面回報的進度一律忽略 */
     private var pendingId: String? = null
     private var pendingAt = 0L
+    /** 這次載入是自動重試，不再記事件，免得長時間沒網路時洗掉紀錄 */
+    private var retrying = false
+    /** 頁面因為沒網路等原因載不出來，過幾秒自動重試（隧道、地下室） */
+    private var loadFailed = false
     private var loadedQuality = ""
     private val crashTimes = ArrayDeque<Long>()
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -47,7 +51,9 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     private val tick = object : Runnable {
         override fun run() {
             if (destroyed) return
-            if (currentId != null && !hidden) runTick()
+            if (currentId != null && !hidden) {
+                if (loadFailed && SystemClock.elapsedRealtime() - pendingAt > RETRY_MS) reload() else runTick()
+            }
             handler.postDelayed(this, 1000)
         }
     }
@@ -73,11 +79,13 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
         WebSetup.apply(w)
         w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                if (currentId != null) PlaybackController.log("載入 ${url.take(48)}")
+                if (currentId != null && !retrying) PlaybackController.log("載入 ${url.take(48)}")
             }
 
             override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
-                if (request.isForMainFrame) PlaybackController.log("網頁錯誤 ${error.errorCode} ${error.description}")
+                if (!request.isForMainFrame || view !== web) return
+                if (!loadFailed && !retrying) PlaybackController.log("網頁錯誤 ${error.errorCode} ${error.description}，會自動重試")
+                if (currentId != null) loadFailed = true
             }
 
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
@@ -129,13 +137,10 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
                 // 同一部影片一直讓網頁當掉就別再試，等使用者重新選片
                 PlaybackController.log("一分鐘內當掉太多次，停止自動重播")
                 currentId = null
+                PlaybackController.onStopped()
                 showIdle()
             }
-            else -> {
-                val keep = wantPlaying
-                load(id, PlaybackController.state.value.position)
-                wantPlaying = keep
-            }
+            else -> reload()
         }
     }
 
@@ -156,7 +161,19 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
         web.loadDataWithBaseURL("https://m.youtube.com/", html, "text/html", "utf-8", null)
     }
 
+    /** 從目前位置重新載入同一部，維持原本的播放／暫停 */
+    private fun reload() {
+        val id = currentId ?: return
+        val keep = wantPlaying
+        val again = loadFailed
+        load(id, PlaybackController.state.value.position)
+        wantPlaying = keep
+        retrying = again
+    }
+
     override fun load(id: String, startSec: Int) {
+        loadFailed = false
+        retrying = false
         currentId = id
         pendingId = id
         pendingAt = SystemClock.elapsedRealtime()
@@ -171,6 +188,7 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     override fun setWantPlaying(play: Boolean) {
         wantPlaying = play
         js("window.__ytcarU=null;") // 遙控器的指令優先，清掉還沒處理的車機觸控
+        if (play) js(REPLAY_JS)
         if (!hidden) runTick()
     }
 
@@ -204,9 +222,11 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
             PlaybackController.onVideoChanged(vid)
         }
         val title = o.optString("title").removeSuffix(" - YouTube").trim()
+        val duration = o.optDouble("d", 0.0).toInt()
         PlaybackController.onStatus(
-            o.optDouble("t", 0.0).toInt(),
-            o.optDouble("d", 0.0).toInt(),
+            // 影片還沒載入好時時間是 0，沿用原本的位置，否則這時再重新載入會從頭播
+            if (duration > 0) o.optDouble("t", 0.0).toInt() else PlaybackController.state.value.position,
+            duration,
             o.optBoolean("p"),
             title,
         )
@@ -225,10 +245,10 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
     override fun loadedId(): String? = currentId
 
     override fun applySettings(qualityChanged: Boolean) {
-        val id = currentId ?: return
+        if (currentId == null) return
         if (qualityChanged) {
             // 改回「自動」或換畫質：從目前位置重新載入最乾淨
-            load(id, PlaybackController.state.value.position)
+            reload()
         } else {
             if (!hidden) runTick()
         }
@@ -249,12 +269,7 @@ class CarPlayer(private val context: Context) : CarPlayerHandle {
         media.setActive(true)
         if (webDead) replaceWeb() else runCatching { web.onResume() }
         // 在背景時改過畫質：重新載入才會套用
-        val id = currentId
-        if (id != null && loadedQuality != CarSettings.quality) {
-            val keep = wantPlaying
-            load(id, PlaybackController.state.value.position)
-            wantPlaying = keep
-        }
+        if (currentId != null && loadedQuality != CarSettings.quality) reload()
         if (currentId != null) runTick()
     }
 
@@ -300,6 +315,11 @@ video{position:absolute!important;top:0!important;left:0!important;width:100vw!i
 """
         private val CSS_JS: String = JSONObject.quote(CSS)
 
+        private const val RETRY_MS = 8_000L
+
+        /** 已經播完時按播放 → 從頭再播 */
+        private const val REPLAY_JS = "(function(){var v=document.querySelector('video');if(v&&v.ended)v.currentTime=0;})()"
+
         private const val QUALITY_ORDER = "['hd2160','hd1440','hd1080','hd720','large','medium','small','tiny']"
 
         fun tickJs(want: Boolean, fill: Boolean, quality: String): String = """
@@ -324,6 +344,9 @@ video{position:absolute!important;top:0!important;left:0!important;width:100vw!i
   if(!document.getElementById('ytcar-css')){var s=document.createElement('style');s.id='ytcar-css';
     s.textContent=$CSS_JS;(document.head||document.documentElement).appendChild(s);}
   var v=document.querySelector('video'); if(!v) return null;
+  // 直式（Shorts）等比例差太多的影片填滿會裁掉大半，超過三成就改成完整顯示
+  var vr=v.videoWidth/v.videoHeight, sr=innerWidth/innerHeight;
+  if(fill && vr>0 && sr>0 && Math.min(vr,sr)/Math.max(vr,sr)<0.7) fill=false;
   v.style.setProperty('object-fit', fill?'cover':'contain', 'important');
   var mp=document.getElementById('movie_player');
   if(want && mp){ try{ if(mp.isMuted&&mp.isMuted()) mp.unMute(); if(mp.getVolume&&mp.getVolume()<100) mp.setVolume(100); }catch(e){} }

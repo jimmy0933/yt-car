@@ -52,9 +52,7 @@ jobs:
           name: YtCar ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           make_latest: true
-          body: |
-            自動建置：${{ github.event.head_commit.message }}
-            下載下方的 APK，在手機上安裝即可（已安裝舊版的可以直接覆蓋升級）。
+          body_path: RELEASE_NOTES.md
           files: YtCar-*.apk
 
       - name: Delete old releases (keep latest only)
